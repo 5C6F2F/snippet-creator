@@ -5,8 +5,13 @@ export type SnippetInput = Readonly<{
   code: string;
 }>;
 
-/** 出力の一部分。escaped はスニペットの構文を避けるためにエスケープした箇所 */
-export type Segment = Readonly<{ text: string; escaped: boolean }>;
+/**
+ * syntax: JSON の引用符、括弧、キー
+ * content: 入力した文字（JSON のエスケープを含む）
+ * escape: エディタに構文と解釈されないよう `\` を足した `$` と `\`
+ */
+export type SegmentKind = "syntax" | "content" | "escape";
+export type Segment = Readonly<{ kind: SegmentKind; text: string }>;
 export type Line = readonly Segment[];
 
 /** 入力欄と同じ並びの出力。description は省いたとき null */
@@ -20,12 +25,18 @@ export type Snippet = Readonly<{
   close: Line;
 }>;
 
-const plain = (text: string): Segment => ({ text, escaped: false });
+const syntax = (text: string): Segment => ({ kind: "syntax", text });
 
 const isSpecial = (text: string): boolean => text === "$" || text === "\\";
 
 /** JSON の文字列に入れる形にする。両端の引用符は付けない */
 const toJsonContent = (text: string): string => JSON.stringify(text).slice(1, -1);
+
+const toJsonString = (text: string): Line => [
+  syntax('"'),
+  { kind: "content", text: toJsonContent(text) },
+  syntax('"'),
+];
 
 /**
  * コードの 1 行を body の要素にする。
@@ -35,16 +46,17 @@ const toJsonContent = (text: string): string => JSON.stringify(text).slice(1, -1
  * `}` が特別なのはプレースホルダーの中だけなので、エスケープしない。
  */
 const toBodyElement = (codeLine: string): Line => [
-  plain('"'),
+  syntax('"'),
   ...codeLine
     .split(/([$\\])/)
     .filter((part) => part !== "")
-    .map((part) =>
-      isSpecial(part)
-        ? { text: toJsonContent(`\\${part}`), escaped: true }
-        : plain(toJsonContent(part)),
+    .map(
+      (part): Segment =>
+        isSpecial(part)
+          ? { kind: "escape", text: toJsonContent(`\\${part}`) }
+          : { kind: "content", text: toJsonContent(part) },
     ),
-  plain('"'),
+  syntax('"'),
 ];
 
 export const createSnippet = ({ name, prefix, description, code }: SnippetInput): Snippet => {
@@ -55,19 +67,23 @@ export const createSnippet = ({ name, prefix, description, code }: SnippetInput)
   const hasDescription = trimmedDescription !== "";
 
   return {
-    name: [plain(`  ${JSON.stringify(trimmedName || trimmedPrefix)}: {`)],
-    prefix: [plain(`    "prefix": ${JSON.stringify(trimmedPrefix || trimmedName)},`)],
-    bodyOpen: [plain('    "body": [')],
+    name: [syntax("  "), ...toJsonString(trimmedName || trimmedPrefix), syntax(": {")],
+    prefix: [
+      syntax('    "prefix": '),
+      ...toJsonString(trimmedPrefix || trimmedName),
+      syntax(","),
+    ],
+    bodyOpen: [syntax('    "body": [')],
     body: codeLines.map((line, index) => [
-      plain("      "),
+      syntax("      "),
       ...toBodyElement(line),
-      ...(index < codeLines.length - 1 ? [plain(",")] : []),
+      ...(index < codeLines.length - 1 ? [syntax(",")] : []),
     ]),
-    bodyClose: [plain(hasDescription ? "    ]," : "    ]")],
+    bodyClose: [syntax(hasDescription ? "    ]," : "    ]")],
     description: hasDescription
-      ? [plain(`    "description": ${JSON.stringify(trimmedDescription)}`)]
+      ? [syntax('    "description": '), ...toJsonString(trimmedDescription)]
       : null,
-    close: [plain("  },")],
+    close: [syntax("  },")],
   };
 };
 
@@ -87,7 +103,7 @@ export const snippetToText = (snippet: Snippet): string =>
   toLines(snippet).map(lineToText).join("\n");
 
 export const countEscapes = (snippet: Snippet): number =>
-  snippet.body.flat().filter(({ escaped }) => escaped).length;
+  snippet.body.flat().filter(({ kind }) => kind === "escape").length;
 
 export const canCopy = ({ name, prefix, code }: SnippetInput): boolean =>
   (name.trim() !== "" || prefix.trim() !== "") && code.trim() !== "";

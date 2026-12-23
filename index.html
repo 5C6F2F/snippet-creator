@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+    />
+    <title>VS Code と Zed のスニペット作成</title>
+    <meta
+      name="description"
+      content="コードを VS Code と Zed のスニペット（JSON）に変換します。$ と \ は自動でエスケープします。"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <h1 class="title">VS Code と Zed の<wbr />スニペット作成</h1>
+      <p class="note" id="note"></p>
+      <button class="copy" id="copy" type="button" disabled>コピー</button>
+      <p class="visually-hidden" id="announcement" role="status"></p>
+    </header>
+
+    <main class="workspace">
+      <form class="pane input" id="form" autocomplete="off">
+        <div class="field field-name">
+          <label for="name">名前</label>
+          <input id="name" type="text" spellcheck="false" autocapitalize="off" />
+        </div>
+        <div class="field field-prefix">
+          <label for="prefix">プレフィックス</label>
+          <input id="prefix" type="text" spellcheck="false" autocapitalize="off" />
+        </div>
+        <label class="code-label" for="code">コード</label>
+        <textarea
+          class="code"
+          id="code"
+          wrap="off"
+          spellcheck="false"
+          autocapitalize="off"
+          placeholder="ここにコードを貼り付け"
+        ></textarea>
+        <div class="field field-description">
+          <label for="description">説明</label>
+          <input id="description" type="text" spellcheck="false" />
+        </div>
+      </form>
+
+      <section class="pane output" id="output" aria-label="変換したスニペット">
+        <pre class="line line-name" id="out-name"></pre>
+        <pre class="line line-prefix" id="out-prefix"></pre>
+        <pre class="line line-open" id="out-body-open"></pre>
+        <pre class="body" id="out-body" tabindex="0" role="region" aria-label="body の中身"></pre>
+        <pre class="line line-body-close" id="out-body-close"></pre>
+        <pre class="line line-description" id="out-description"></pre>
+        <pre class="line line-close" id="out-close"></pre>
+      </section>
+    </main>
+  </body>
+</html>
